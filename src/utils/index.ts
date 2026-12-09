@@ -1,10 +1,10 @@
 export const escapeForRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const footnoteRefRegex = /\[\^(?<key>\S+?)\](?!\:)/g;
-export const footnoteContentRegex = /^\[\^(?<key>\S+?)\](?=\: +)/gm;
+export const footnoteContentRegex = /^\[\^(?<key>[^\]\s]+)\](?=:)/gm;
 
 export function buildFootnoteContentRegex(name: string) {
-  return new RegExp(`^\\[\\^(?<key>${escapeForRegExp(name)})\\]\\: +(?<content>.*)$`, 'm');
+  return new RegExp(`^\\[\\^(?<key>${escapeForRegExp(name)})\\]:[ \\t]*(?<content>[^\\r\\n]*)$`, 'm');
 }
 
 export function buildFootnoteRefRegex(name: string) {

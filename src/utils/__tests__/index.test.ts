@@ -28,6 +28,17 @@ describe('footnoteRefRegex, footnoteContentRegex and matchAll', () => {
   });
 });
 
+describe('marker-only definitions', () => {
+  it('finds marker-only definitions for navigation and reserves numeric labels', () => {
+    const markdown = 'Text[^1]\r\n\r\n[^1]:\r\n  First line\r\n[^2]:\n\tSecond line';
+    expect(matchAll(footnoteContentRegex, markdown).map(([marker]) => marker)).toEqual([
+      '[^1]', '[^2]',
+    ]);
+    expect(markdown.match(buildFootnoteContentRegex('1'))?.groups?.key).toBe('1');
+    expect(markdown.match(buildFootnoteContentRegex('2'))?.groups?.key).toBe('2');
+  });
+});
+
 describe('buildFootnoteContentRegex', () => {
   it('should build a regex that can match one footnote content', () => {
     const regex = buildFootnoteContentRegex('LessigLawrence');

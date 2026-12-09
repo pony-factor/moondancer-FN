@@ -47,21 +47,29 @@ function splitLines(text: string): TextLine[] {
 }
 
 function getContinuationContent(line: string): string | undefined {
-  if (line.startsWith('\t')) {
-    return line.slice(1);
-  }
-  if (line.startsWith('    ')) {
-    return line.slice(4);
-  }
-  return undefined;
+  const indent = /^(?: {0,3}\t| {1,4})/.exec(line);
+  return indent ? line.slice(indent[0].length) : undefined;
 }
 
 export function parseFootnoteDefinitions(text: string): FootnoteDefinition[] {
   const lines = splitLines(text);
   const definitions: FootnoteDefinition[] = [];
+  let fence: string | undefined;
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
+    const fenceMatch = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line.text);
+    if (fence) {
+      if (fenceMatch && fenceMatch[1][0] === fence[0] &&
+          fenceMatch[1].length >= fence.length && !fenceMatch[2].trim()) {
+        fence = undefined;
+      }
+      continue;
+    }
+    if (fenceMatch && (fenceMatch[1][0] !== '\x60' || !fenceMatch[2].includes('\x60'))) {
+      fence = fenceMatch[1];
+      continue;
+    }
     const match = /^\[\^([^\]\s]+)\]:(?:[ \t]?)(.*)$/.exec(line.text);
     if (!match) {
       continue;
@@ -86,12 +94,18 @@ export function parseFootnoteDefinitions(text: string): FootnoteDefinition[] {
         continue;
       }
 
-      const followingLine = lines[nextLineIndex + 1];
-      if (nextLine.text === '' && followingLine && getContinuationContent(followingLine.text) !== undefined) {
-        contentLines.push('');
-        definitionEndOffset = nextLine.endOffset;
-        nextLineIndex += 1;
-        continue;
+      if (!nextLine.text.trim()) {
+        let followingIndex = nextLineIndex + 1;
+        while (followingIndex < lines.length && !lines[followingIndex].text.trim()) {
+          followingIndex += 1;
+        }
+        if (followingIndex < lines.length &&
+            getContinuationContent(lines[followingIndex].text) !== undefined) {
+          contentLines.push('');
+          definitionEndOffset = nextLine.endOffset;
+          nextLineIndex += 1;
+          continue;
+        }
       }
 
       break;

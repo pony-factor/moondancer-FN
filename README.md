@@ -75,7 +75,7 @@ PDF-magic remains the single source of viewer code.
 
 - Optionally make **Enter exit closing punctuation** in Markdown. Enable `vscode-markdown-footnote.skipClosingPunctuationOnEnter` (off by default) to move the caret past an immediately following `)`, `]`, or `}` instead of inserting a newline. If no closer follows the caret, Enter keeps its normal behavior. Suggestions, snippet editing, and rename prompts retain their original Enter handling. With multiple cursors, all cursors must precede a closing delimiter to skip; otherwise Enter inserts a newline normally.
 
-- Render footnotes in the built-in markdown preview.
+- Render footnotes in the built-in Markdown preview, including marker-only definitions followed by two- or four-space indentation or tabs. Hover, navigation, and the synchronized side editor also recognize marker-only definitions. Unindented following paragraphs remain outside the note.
 
   ![Preview](assets/preview.png)
 

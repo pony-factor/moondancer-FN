@@ -7,6 +7,7 @@ import FootnoteHoverProvider from './providers/FootnoteHoverProvider';
 import FootnoteReferenceProvider from './providers/FootnoteReferenceProvider';
 import FootnoteDefinitionProvider from './providers/FootnoteDefinitionProvider';
 import FootnoteEditor from './FootnoteEditor';
+import { extendFootnotePreview } from './utils/footnotePreview';
 import peek from './commands/peek';
 import quickInsertFootnote from './commands/quickInsertFootnote';
 import enterOrExitPunctuation, { ENTER_OR_EXIT_PUNCTUATION_COMMAND } from './commands/enterOrExitPunctuation';
@@ -58,7 +59,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   return {
     extendMarkdownIt(md: any) {
-      return md.use(require('markdown-it-footnote'));
+      return extendFootnotePreview(md);
     },
   };
 }

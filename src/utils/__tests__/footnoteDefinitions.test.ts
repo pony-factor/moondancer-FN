@@ -5,6 +5,37 @@ import {
 } from '../footnoteDefinitions';
 
 describe('parseFootnoteDefinitions', () => {
+  it('recognizes marker-only definitions with short indentation, tabs, and blank lines', () => {
+    const text = [
+      'Text[^short] [^wide] [^tab]',
+      '',
+      '[^short]:',
+      '  First line',
+      '  Second line',
+      '',
+      '',
+      '  Next paragraph',
+      '[^wide]:',
+      '    Four spaces',
+      '[^tab]:',
+      '\tTabbed text',
+      'Outside text',
+    ].join('\r\n');
+    const [short, wide, tab] = parseFootnoteDefinitions(text);
+    expect(short.content).toBe('\nFirst line\nSecond line\n\n\nNext paragraph');
+    expect(wide.content).toBe('\nFour spaces');
+    expect(tab.content).toBe('\nTabbed text');
+    expect(text.slice(short.contentStartOffset, short.contentEndOffset)).toBe(
+      '\r\n  First line\r\n  Second line\r\n\r\n\r\n  Next paragraph',
+    );
+    expect(text.slice(tab.endOffset)).toBe('\r\nOutside text');
+  });
+
+  it('does not parse definitions inside fenced examples', () => {
+    const text = ['~~~markdown', '[^fake]:', '  Example', '~~~', '[^real]: Real'].join('\n');
+    expect(parseFootnoteDefinitions(text).map(({ name }) => name)).toEqual(['real']);
+  });
+
   it('parses single-line footnotes', () => {
     const text = 'Text[^one]\n\n[^one]: First note\n[^two]: Second note';
 

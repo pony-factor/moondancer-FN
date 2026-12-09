@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { buildPeekCommandUri } from '../commands/peek';
-import { footnoteRefRegex, footnoteContentRegex, buildFootnoteContentRegex } from '../utils';
+import { footnoteRefRegex, footnoteContentRegex, parseFootnoteDefinitions } from '../utils';
 import { resolveFootnoteDocument } from '../utils/footnoteStorage';
 
 // Provide hover tips:
@@ -37,16 +37,16 @@ export default class FootnoteHoverProvider implements vscode.HoverProvider {
       return null;
     }
 
-    const contentRegex = buildFootnoteContentRegex(footnoteName);
-    const match = definitionDocument.getText().match(contentRegex);
+    const definition = parseFootnoteDefinitions(definitionDocument.getText())
+      .find(({ name }) => name === footnoteName);
 
-    if (!match) {
+    if (!definition) {
       return null;
     }
 
     const peekUri = buildPeekCommandUri(range.start, 'definition');
     const peekAlt = 'Open a peek editor for quick viewing and editing';
-    const content = `${match.groups!.content}\n\n[Peek](${peekUri} "${peekAlt}")`;
+    const content = `${definition.content}\n\n[Peek](${peekUri} "${peekAlt}")`;
 
     return new vscode.Hover(wrapMarkdownString(content), range);
   }

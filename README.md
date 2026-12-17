@@ -106,7 +106,7 @@ reopen the document; updating Moondancer alone doesn't replace its reader assets
 
 - Command for inserting new footnote
 
-- Quickly scaffold a numbered footnote from the caret with <kbd>cmd</kbd> + <kbd>shift</kbd> + <kbd>6</kbd> on macOS or <kbd>ctrl</kbd> + <kbd>shift</kbd> + <kbd>6</kbd> elsewhere. Moondancer inserts the next available `[^n]` reference, appends the matching `[^n]: ` definition, and moves the cursor to the definition so you can type immediately.
+- Press <kbd>cmd</kbd> + <kbd>shift</kbd> + <kbd>6</kbd> on macOS or <kbd>ctrl</kbd> + <kbd>shift</kbd> + <kbd>6</kbd> elsewhere. Enter an unused Markdown footnote name, leave it blank for the next free number, or press Escape to make no changes. If the Footnotes editor is already open beside your draft, Moondancer leaves the reference and cursor in the draft and focuses the matching definition in that editor. Otherwise it moves the cursor to the appended definition.
 
   ![Click to create a new footnote](assets/click-to-create.png)
 

@@ -86,7 +86,7 @@ reopen the document; updating Moondancer alone doesn't replace its reader assets
 
 ### Separate footnote file
 
-Separate-file storage is opt-in and defaults to off, so existing Markdown documents keep their current same-file behavior. VS Code's built-in Markdown preview only receives the source document text, so external definitions are not currently merged into preview rendering; editor navigation and the Footnotes side editor do resolve them.
+Separate-file storage is opt-in and defaults to off, so existing Markdown documents keep their current same-file behavior. The Markdown preview can also render referenced definitions from a simple sibling Markdown file when VS Code supplies the local document context. It does not append unrelated notes or override an inline definition, and it won’t follow symlinks for unopened files. Refresh the preview after changing the sibling file. Remote and untitled previews keep their normal behavior.
 
 ### TODO
 

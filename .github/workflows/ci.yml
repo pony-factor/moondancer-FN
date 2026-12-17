@@ -75,6 +75,9 @@ jobs:
       - name: Package extension
         run: npx --no-install vsce package --out extension.vsix
 
+      - name: Verify the packaged extension entry point
+        run: unzip -Z1 extension.vsix | grep -Fx 'extension/out/extension.js'
+
   dependency-review:
     name: Review dependency changes
     if: github.event_name == 'pull_request'

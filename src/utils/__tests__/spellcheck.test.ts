@@ -1,3 +1,4 @@
+import { URL } from 'url';
 import { buildSpellcheckPrompt, buildSpellcheckUrl } from '../spellcheck';
 
 describe('spellcheck helpers', () => {

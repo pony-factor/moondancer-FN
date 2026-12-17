@@ -1,7 +1,6 @@
 import vscode from 'vscode';
-
-import { footnoteRefRegex, buildFootnoteContentRegex } from '../utils';
-import createRangeFromFootnoteMatch from '../utils/createRangeFromFootnoteMatch';
+import { markerRange } from '../utils/footnoteDocumentMarkers';
+import { getDefinitionMarkers, getReferenceMarkers, markerAt } from '../utils/footnoteMarkers';
 import { resolveFootnoteDocument } from '../utils/footnoteStorage';
 
 export default class FootnoteDefinitionProvider implements vscode.DefinitionProvider {
@@ -9,28 +8,21 @@ export default class FootnoteDefinitionProvider implements vscode.DefinitionProv
     document: vscode.TextDocument,
     position: vscode.Position,
     token: vscode.CancellationToken,
-  ): Promise<vscode.Definition | vscode.LocationLink[] | null> {
-    const range = document.getWordRangeAtPosition(position, footnoteRefRegex);
-    if (!range) {
+  ): Promise<vscode.Location | null> {
+    const reference = markerAt(getReferenceMarkers(document.getText()), document.offsetAt(position));
+    if (!reference || token?.isCancellationRequested) {
       return null;
     }
 
-    const footnoteRefText = document.getText(range);
-    const footnoteName = footnoteRefText.slice(2, footnoteRefText.length - 1);
     const definitionDocument = await resolveFootnoteDocument(document);
-    if (!definitionDocument) {
+    if (!definitionDocument || token?.isCancellationRequested) {
       return null;
     }
-
-    const contentRegex = buildFootnoteContentRegex(footnoteName);
-    const match = definitionDocument.getText().match(contentRegex);
-    if (!match) {
-      return null;
-    }
-
-    return new vscode.Location(
-      definitionDocument.uri,
-      createRangeFromFootnoteMatch(definitionDocument, match),
+    const definition = getDefinitionMarkers(definitionDocument.getText()).find(
+      ({ name }) => name === reference.name,
     );
+    return definition
+      ? new vscode.Location(definitionDocument.uri, markerRange(definitionDocument, definition))
+      : null;
   }
 }

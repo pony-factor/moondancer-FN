@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { createPdfViewerBootstrap } from './PdfViewerBootstrap';
 
 function viewerCheckout(): string | undefined {
   const configured = vscode.workspace.getConfiguration('moondancer').get<string>('pdfViewerCheckout', '').trim();
@@ -68,44 +69,7 @@ function makeHtml(webview: vscode.Webview, dist: vscode.Uri, originalUrl: string
   };
   const rewritten = raw.replace(/(\b(?:src|href)=")([^"]+)(")/g, (_match, prefix, item, suffix) =>
     prefix + escapeHtml(localResource(item)) + suffix);
-  const bootstrap = `<script>
-    (() => {
-      const assetRoot = ${JSON.stringify(rootUri)};
-      const originalUrl = ${JSON.stringify(originalUrl)};
-      const vscode = acquireVsCodeApi();
-      let resolveStream;
-      const documentStream = new Promise(resolve => { resolveStream = resolve; });
-      window.addEventListener('message', event => {
-        if (event.data?.type === 'moondancer-pdf-bytes') {
-          const data = Uint8Array.from(atob(event.data.base64), ch => ch.charCodeAt(0));
-          resolveStream(URL.createObjectURL(new Blob([data], { type: 'application/pdf' })));
-        }
-        if (event.data?.type === 'moondancer-pdf-error') {
-          document.getElementById('status').textContent = event.data.message;
-        }
-      });
-      window.chrome = {
-        runtime: {
-          id: 'moondancer-pdf-viewer',
-          getURL: item => assetRoot + String(item).replace(/^\\//, ''),
-          connectNative: () => { throw new Error('PDF Enhancer native messaging is unavailable in VS Code.'); },
-        },
-        mimeHandler: {
-          getStreamInfo: async () => ({ originalUrl, streamUrl: await documentStream }),
-        },
-        storage: { local: {
-          get: async () => ({}),
-          set: async () => {},
-        }},
-        tabs: { getCurrent: async () => null },
-      };
-      window.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('enhance-nav')?.setAttribute('hidden', '');
-        document.getElementById('open-enhancer-setup')?.setAttribute('hidden', '');
-        vscode.postMessage({ type: 'ready' });
-      });
-    })();
-  </script>`;
+  const bootstrap = createPdfViewerBootstrap(rootUri, originalUrl);
   return rewritten.replace('</head>', bootstrap + '</head>');
 }
 

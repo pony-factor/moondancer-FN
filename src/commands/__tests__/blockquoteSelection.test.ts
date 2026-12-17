@@ -30,7 +30,6 @@ describe('blockquoteSelection', () => {
 
   test('inserts blockquote markers in one edit, preserving blank lines', async () => {
     const inserts: Array<{ line: number; character: number; text: string }> = [];
-    (vscode as any).Position = jest.fn((line, character) => ({ line, character }));
     const editor = {
       document: {
         languageId: 'markdown',

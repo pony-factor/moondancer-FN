@@ -40,9 +40,12 @@ cookies or authentication tokens; protected websites may refuse the request.
 Local and remote PDFs are read-only. Each editor tab has its own viewer state.
 
 The VS Code adapter supplies document bytes and translates existing reader
-asset URLs; Chrome-only MIME interception and native-messaging enhancement
-aren't available in the VS Code webview. Browser use is unaffected, and
-PDF-magic remains the single source of viewer code.
+asset URLs; Browser background messaging, Chrome-only MIME interception, native-messaging enhancement,
+and ChatGPT uploads aren't available in the VS Code webview. Browser use is unaffected, and
+PDF-magic remains the single source of viewer code. The adapter keeps session
+settings per PDF tab and doesn't call the browser's background service.
+For PDF footnote fixes, rebuild the PDF-magic checkout that contains the fix and
+reopen the document; updating Moondancer alone doesn't replace its reader assets.
 
 ## Features
 
@@ -51,7 +54,9 @@ PDF-magic remains the single source of viewer code.
 
   ![Hover preview](assets/hover.png)
 
-- Peek editor for quick editing and preview.
+- Peek editor for quick editing and preview. Hover, navigation, and number allocation
+  ignore escaped, commented, and code-example markers. Reusing a footnote reference
+  doesn't create a duplicate definition.
 
   ![Peek footnote content](assets/peek-content.png)
 
@@ -81,7 +86,7 @@ PDF-magic remains the single source of viewer code.
 
 ### Separate footnote file
 
-Separate-file storage is opt-in and defaults to off, so existing Markdown documents keep their current same-file behavior. VS Code's built-in Markdown preview only receives the source document text, so external definitions are not currently merged into preview rendering; editor navigation and the Footnotes side editor do resolve them.
+Separate-file storage is opt-in and defaults to off, so existing Markdown documents keep their current same-file behavior. The Markdown preview can also render referenced definitions from a simple sibling Markdown file when VS Code supplies the local document context. It does not append unrelated notes or override an inline definition, and it won’t follow symlinks for unopened files. Refresh the preview after changing the sibling file. Remote and untitled previews keep their normal behavior.
 
 ### TODO
 

@@ -147,6 +147,7 @@
   "scripts": {
     "lint": "eslint src --ext ts",
     "check-types": "tsc --noEmit -p ./",
+    "vscode:prepublish": "tsc -p .",
     "test": "jest",
     "test:watch": "jest --watch",
     "publish": "npx vsce publish",

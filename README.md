@@ -27,17 +27,59 @@ npm install
 npm run build
 ```
 
-Set **Moondancer: PDF Viewer Checkout** (`moondancer.pdfViewerCheckout`)
-to the reader repository directory (not its `dist` directory). When unset,
-Moondancer checks common sibling and home paths. Rebuild the viewer there
-after changing its source, then reopen the PDF tab to use the new build.
+In **User Settings**, set **Moondancer: PDF Viewer Checkout** (`moondancer.pdfViewerCheckout`)
+to the trusted reader repository's absolute path (not its `dist` directory).
+When unset, Moondancer checks `~/PDF-magic/viewer`,
+`~/github/PDF-magic/viewer`, and `~/Developer/PDF-magic/viewer`. It does not run viewer assets from workspace
+settings or discover viewer code in arbitrary workspace checkouts.
+Rebuild the viewer after changing it, then reopen the PDF tab.
 
-Opening a local `.pdf` file creates a native VS Code editor tab using the
-PDF-magic UI. To open a remote PDF in its own editor tab, run
+### Choose the viewer for PDFs
+
+Right-click a PDF in Explorer and choose **Open With… → Moondancer
+(PDF-magic)**, or run **Open Local PDF with Moondancer**. To override the
+current PDF viewer by default, choose **Configure Default Editor for
+'*.pdf'…** in the **Open With…** picker and select Moondancer. The equivalent
+VS Code User Settings JSON is:
+
+```json
+{
+  "workbench.editorAssociations": {
+    "*.pdf": "moondancer.pdfViewer"
+  }
+}
+```
+
+Moondancer doesn't change existing editor associations itself. To use another
+default again, remove this association or select a different default.
+
+### Read a changed PDF alongside Git's actual change
+
+In VS Code's Git **Source Control** view, right-click a changed PDF and select
+**Open Git Change and Working PDF Beside It**. Git opens the normal comparison
+for that particular staged or unstaged row. Moondancer opens the **current
+working-tree PDF** in a separate native VS Code tab beside the comparison,
+without replacing the comparison or changing focus.
+
+The preview is not a page-by-page PDF diff or a preview of the staged bytes.
+VS Code may display its normal binary-file indicator in the Git comparison.
+If the working file was deleted, only the Git change opens.
+
+### Open a web PDF
+
+To open a remote PDF in its own editor tab, run
 **Open Web PDF with PDF-magic** from the Command Palette and supply its URL.
 The extension host downloads remote PDFs without forwarding your browser
 cookies or authentication tokens; protected websites may refuse the request.
-Local and remote PDFs are read-only. Each editor tab has its own viewer state.
+Local and remote PDFs are read-only. Each editor tab has its own page and search state.
+
+### Dark mode and themed highlighting
+
+A new PDF tab starts in the current VS Code light or dark theme until you
+choose a theme in the PDF-magic toolbar. Use the reader’s **Theme color**
+control to color its selection, search, and footnote highlights. Your last
+chosen light/dark mode and accent are kept for newly opened PDF tabs; reader
+notes and document data are not written to Moondancer’s extension settings.
 
 The VS Code adapter supplies document bytes and translates existing reader
 asset URLs; Browser background messaging, Chrome-only MIME interception, native-messaging enhancement,

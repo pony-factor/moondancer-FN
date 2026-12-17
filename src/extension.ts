@@ -27,7 +27,9 @@ export function activate(context: vscode.ExtensionContext) {
     footnoteEditor,
     vscode.commands.registerCommand('_vscode-markdown-footnote.gotoLineColumn', gotoLineColumn),
     vscode.commands.registerCommand('_vscode-markdown-footnote.peek', peek),
-    vscode.commands.registerCommand('vscode-markdown-footnote.quickInsertFootnote', quickInsertFootnote),
+    vscode.commands.registerCommand('vscode-markdown-footnote.quickInsertFootnote', () =>
+      quickInsertFootnote((document, name) => footnoteEditor.focusExisting(document, name)),
+    ),
     vscode.commands.registerCommand(BLOCKQUOTE_SELECTION_COMMAND, blockquoteSelection),
     vscode.commands.registerCommand(ENTER_OR_EXIT_PUNCTUATION_COMMAND, enterOrExitPunctuation),
     vscode.commands.registerCommand('vscode-markdown-footnote.insertFootnote', (args) =>

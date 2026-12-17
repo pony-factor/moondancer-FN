@@ -32,6 +32,7 @@ export default class FootnoteEditor implements vscode.Disposable {
   private sourceUri: vscode.Uri | undefined;
   private definitionUri: vscode.Uri | undefined;
   private webviewReady = false;
+  private syncRevision = 0;
   private pendingFocusName: string | undefined;
   private applyingWebviewEdit = false;
   private webviewEditQueue: Promise<void> = Promise.resolve();
@@ -92,6 +93,27 @@ export default class FootnoteEditor implements vscode.Disposable {
     if (this.webviewReady) {
       await this.sync(document);
     }
+  }
+
+  async focusExisting(document: vscode.TextDocument, name: string): Promise<boolean> {
+    const panel = this.panel;
+    if (!panel || document.languageId !== 'markdown' || isFootnoteFile(document)) {
+      return false;
+    }
+
+    this.pendingFocusName = name;
+    this.lastFocusedFootnoteByDocument.set(document.uri.toString(), name);
+    await this.setSourceDocument(document, false);
+    if (this.panel !== panel) {
+      return false;
+    }
+    // Reuse its current group (normally beside the draft), not Beside relative
+    // to whichever side happens to have focus.
+    panel.reveal(undefined, false);
+    if (this.webviewReady) {
+      await this.sync(document);
+    }
+    return true;
   }
 
   getDefinitionInsertionPosition(
@@ -255,11 +277,17 @@ export default class FootnoteEditor implements vscode.Disposable {
       return;
     }
 
+    const panel = this.panel;
+    const revision = ++this.syncRevision;
     const definitionDocument = await resolveFootnoteDocument(document);
+    if (this.panel !== panel || revision !== this.syncRevision ||
+        document.uri.toString() !== this.sourceUri?.toString()) {
+      return;
+    }
     this.definitionUri = definitionDocument?.uri || getFootnoteDocumentUri(document);
     const focusName = this.pendingFocusName;
     this.pendingFocusName = undefined;
-    await this.panel.webview.postMessage({
+    await panel.webview.postMessage({
       type: 'setFootnotes',
       documentKey: document.uri.toString(),
       fileName: document.fileName.split(/[\\/]/).pop() || document.fileName,
@@ -353,6 +381,8 @@ export default class FootnoteEditor implements vscode.Disposable {
     const empty = document.getElementById('empty');
     const fileName = document.getElementById('fileName');
     let currentDocumentKey;
+    let pendingRenderFocus;
+    let renderRevision = 0;
 
     function readViewState(documentKey) {
       const state = vscode.getState() || {};
@@ -392,7 +422,12 @@ export default class FootnoteEditor implements vscode.Disposable {
       rememberCurrentView();
 
       const hadFocus = document.hasFocus();
+      const revision = ++renderRevision;
+      if (currentDocumentKey !== message.documentKey) {
+        pendingRenderFocus = undefined;
+      }
       currentDocumentKey = message.documentKey;
+      pendingRenderFocus = message.focusName || pendingRenderFocus;
       const savedView = readViewState(currentDocumentKey);
       const activeName = savedView.activeName;
       const selectionStart = savedView.selectionStart;
@@ -445,9 +480,14 @@ export default class FootnoteEditor implements vscode.Disposable {
         list.appendChild(section);
       }
 
-      const targetName = message.focusName || (hadFocus ? activeName : undefined);
+      const requestedFocus = pendingRenderFocus;
+      const targetName = requestedFocus || (hadFocus ? activeName : undefined);
 
       requestAnimationFrame(() => {
+        if (revision !== renderRevision) {
+          return;
+        }
+        pendingRenderFocus = undefined;
         window.scrollTo(0, savedScrollY);
 
         if (!targetName) {
@@ -462,7 +502,7 @@ export default class FootnoteEditor implements vscode.Disposable {
         }
 
         target.focus({ preventScroll: true });
-        if (message.focusName) {
+        if (requestedFocus) {
           const end = target.value.length;
           target.setSelectionRange(end, end);
           target.scrollIntoView({ block: 'nearest' });

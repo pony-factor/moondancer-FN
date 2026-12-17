@@ -29,8 +29,8 @@ npm run build
 
 In **User Settings**, set **Moondancer: PDF Viewer Checkout** (`moondancer.pdfViewerCheckout`)
 to the trusted reader repository's absolute path (not its `dist` directory).
-When unset, Moondancer checks `~/PDF-magic/viewer` and
-`~/Developer/PDF-magic/viewer`. It does not run viewer assets from workspace
+When unset, Moondancer checks `~/PDF-magic/viewer`,
+`~/github/PDF-magic/viewer`, and `~/Developer/PDF-magic/viewer`. It does not run viewer assets from workspace
 settings or discover viewer code in arbitrary workspace checkouts.
 Rebuild the viewer after changing it, then reopen the PDF tab.
 
@@ -71,7 +71,15 @@ To open a remote PDF in its own editor tab, run
 **Open Web PDF with PDF-magic** from the Command Palette and supply its URL.
 The extension host downloads remote PDFs without forwarding your browser
 cookies or authentication tokens; protected websites may refuse the request.
-Local and remote PDFs are read-only. Each editor tab has its own viewer state.
+Local and remote PDFs are read-only. Each editor tab has its own page and search state.
+
+### Dark mode and themed highlighting
+
+A new PDF tab starts in the current VS Code light or dark theme until you
+choose a theme in the PDF-magic toolbar. Use the reader’s **Theme color**
+control to color its selection, search, and footnote highlights. Your last
+chosen light/dark mode and accent are kept for newly opened PDF tabs; reader
+notes and document data are not written to Moondancer’s extension settings.
 
 The VS Code adapter supplies document bytes and translates existing reader
 asset URLs; Browser background messaging, Chrome-only MIME interception, native-messaging enhancement,

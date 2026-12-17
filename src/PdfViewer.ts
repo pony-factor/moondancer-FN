@@ -3,13 +3,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { PDF_VIEW_TYPE, registerPdfOpenCommands } from './PdfOpenCommands';
-import { createPdfViewerBootstrap } from './PdfViewerBootstrap';
+import {
+  makePdfViewerHtml, PDF_ACCENT_KEY, PDF_THEME_KEY, PdfViewerAppearance, validatedPdfAppearance,
+} from './PdfViewerBootstrap';
 
 function viewerCheckout(): string | undefined {
   const configured = vscode.workspace.getConfiguration('moondancer')
     .inspect<string>('pdfViewerCheckout')?.globalValue?.trim();
   const candidates = configured ? [configured] : [
     path.join(os.homedir(), 'PDF-magic', 'viewer'),
+    path.join(os.homedir(), 'github', 'PDF-magic', 'viewer'),
     path.join(os.homedir(), 'Developer', 'PDF-magic', 'viewer'),
   ];
   return candidates.map(candidate => candidate.replace(/^~(?=\/|$)/, os.homedir()))
@@ -19,12 +22,6 @@ function viewerCheckout(): string | undefined {
 }
 
 const MAX_PDF_BYTES = 150 * 1024 * 1024;
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[character] || character));
-}
 
 async function readPdf(uri: vscode.Uri): Promise<Uint8Array> {
   if (uri.scheme !== 'http' && uri.scheme !== 'https') {
@@ -68,20 +65,6 @@ async function readPdf(uri: vscode.Uri): Promise<Uint8Array> {
   });
 }
 
-function makeHtml(webview: vscode.Webview, dist: vscode.Uri, originalUrl: string): string {
-  const raw = fs.readFileSync(vscode.Uri.joinPath(dist, 'viewer.html').fsPath, 'utf8');
-  const rootUri = webview.asWebviewUri(dist).toString().replace(/\/$/, '') + '/';
-  const localResource = (item: string) => {
-    if (/^(?:https?:|data:|#|mailto:)/i.test(item)) return item;
-    if (item.startsWith('/') || item.includes('..')) return '#';
-    return webview.asWebviewUri(vscode.Uri.joinPath(dist, item)).toString();
-  };
-  const rewritten = raw.replace(/(\b(?:src|href)=")([^"]+)(")/g, (_match, prefix, item, suffix) =>
-    prefix + escapeHtml(localResource(item)) + suffix);
-  const bootstrap = createPdfViewerBootstrap(rootUri, originalUrl);
-  return rewritten.replace('</head>', bootstrap + '</head>');
-}
-
 export function registerPdfViewer(context: vscode.ExtensionContext): void {
   const provider: vscode.CustomReadonlyEditorProvider = {
     async openCustomDocument(uri): Promise<vscode.CustomDocument> {
@@ -99,11 +82,31 @@ export function registerPdfViewer(context: vscode.ExtensionContext): void {
         enableScripts: true,
         localResourceRoots: [dist],
       };
-      panel.webview.html = makeHtml(panel.webview, dist, document.uri.toString(true));
+      const savedTheme = validatedPdfAppearance(PDF_THEME_KEY, context.globalState.get(PDF_THEME_KEY));
+      const appearance: PdfViewerAppearance = {
+        theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme
+          : vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.Light ? 'light' : 'dark',
+        accent: validatedPdfAppearance(PDF_ACCENT_KEY, context.globalState.get(PDF_ACCENT_KEY)),
+      };
+      const rootUri = panel.webview.asWebviewUri(dist).toString().replace(/\/$/, '') + '/';
+      panel.webview.html = makePdfViewerHtml(
+        fs.readFileSync(vscode.Uri.joinPath(dist, 'viewer.html').fsPath, 'utf8'),
+        item => panel.webview.asWebviewUri(vscode.Uri.joinPath(dist, item)).toString(),
+        rootUri,
+        document.uri.toString(true),
+        appearance,
+      );
       let disposed = false;
       panel.onDidDispose(() => { disposed = true; });
       let started = false;
       panel.webview.onDidReceiveMessage(async event => {
+        if (event?.type === 'moondancer-pdf-appearance') {
+          const setting = validatedPdfAppearance(event.key, event.value);
+          if (setting !== undefined && !disposed) {
+            await context.globalState.update(event.key, setting);
+          }
+          return;
+        }
         if (event?.type !== 'ready' || started) return;
         started = true;
         try {

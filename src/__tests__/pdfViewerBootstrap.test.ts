@@ -1,19 +1,23 @@
 import { runInNewContext } from 'vm';
-import { createPdfViewerBootstrap } from '../PdfViewerBootstrap';
+import { createPdfViewerBootstrap, makePdfViewerHtml, PdfViewerAppearance, validatedPdfAppearance } from '../PdfViewerBootstrap';
 
-function start(original = 'file:///tmp/test.pdf#page=4') {
+function start(original = 'file:///tmp/test.pdf#page=4', appearance?: PdfViewerAppearance) {
   const root = 'https://webview.example.test/viewer/';
-  const html = createPdfViewerBootstrap(root, original);
+  const html = createPdfViewerBootstrap(root, original, appearance);
   const source = html.split('<script>')[1].split('</script>')[0];
   const handlers: Record<string, (...values: any[]) => void> = {};
   const posted: unknown[] = [];
+  const local = new Map<string, string>();
+  const document = { documentElement: { dataset: {} }, getElementById: jest.fn() };
   const window: any = {
+    localStorage: { setItem: (key: string, value: string) => local.set(key, value) },
     addEventListener(event: string, handler: (...values: any[]) => void) {
       handlers[event] = handler;
     },
   };
   runInNewContext(source, {
     window,
+    document,
     acquireVsCodeApi: () => ({ postMessage: (message: unknown) => posted.push(message) }),
     atob: (value: string) => Buffer.from(value, 'base64').toString('binary'),
     ...Object.fromEntries([
@@ -21,7 +25,7 @@ function start(original = 'file:///tmp/test.pdf#page=4') {
       ['URL', { createObjectURL: () => 'blob:mocked-pdf' }],
     ]),
   });
-  return { chrome: window.chrome, handlers, posted, html };
+  return { chrome: window.chrome, handlers, posted, html, local, document };
 }
 
 test('acknowledges PDF-magic startup and page notices without background transport', async () => {
@@ -65,4 +69,36 @@ test('serializes the source URL as a safe script value', async () => {
   expect(html).not.toContain('<reference>');
   handlers.message({ data: { type: 'moondancer-pdf-bytes', base64: 'JVBERg==' } });
   expect((await chrome.mimeHandler.getStreamInfo()).originalUrl).toBe(original);
+});
+
+test('seeds the PDF-magic native theme and accent settings, and sends only genuine appearance changes', async () => {
+  const { chrome, posted, local, document } = start(undefined, { theme: 'dark', accent: '#144F9B' });
+  expect(document.documentElement.dataset).toEqual({ theme: 'dark' });
+  expect(local.get('pdf-viewer-theme')).toBe('dark');
+  expect(await chrome.storage.local.get(['pdf-viewer-theme', 'pdf-viewer-accent-color'])).toEqual({
+    'pdf-viewer-theme': 'dark',
+    'pdf-viewer-accent-color': '#144f9b',
+  });
+  await chrome.storage.local.set({ 'pdf-viewer-theme': 'dark', 'pdf-viewer-accent-color': 'invalid', documentNotes: 'local only' });
+  expect(posted).toEqual([]);
+  await chrome.storage.local.set({ 'pdf-viewer-theme': 'light', 'pdf-viewer-accent-color': '#f27349' });
+  expect(posted).toEqual([
+    { type: 'moondancer-pdf-appearance', key: 'pdf-viewer-theme', value: 'light' },
+    { type: 'moondancer-pdf-appearance', key: 'pdf-viewer-accent-color', value: '#f27349' },
+  ]);
+  expect(validatedPdfAppearance('pdf-viewer-theme', 'other')).toBeUndefined();
+  expect(validatedPdfAppearance('pdf-viewer-accent-color', 'url(https://example.test/)')).toBeUndefined();
+  expect(validatedPdfAppearance('documentNotes', 'never persisted')).toBeUndefined();
+});
+
+test('preserves reader CSS and modules under the asset root and reports missing PDFs to the native reader', async () => {
+  const raw = '<head><link href="viewer/viewer.css"></head><script type="module" src="viewer/viewer.js"></script>';
+  const root = 'https://assets.example.test/';
+  const html = makePdfViewerHtml(raw, path => root + path, root, 'file:///tmp/missing.pdf', { theme: 'light' });
+  expect(html).toContain('href="https://assets.example.test/viewer/viewer.css"');
+  expect(html).toContain('src="https://assets.example.test/viewer/viewer.js"');
+  expect(html.indexOf('acquireVsCodeApi')).toBeLessThan(html.indexOf('</head>'));
+  const { handlers, chrome } = start();
+  handlers.message({ data: { type: 'moondancer-pdf-error', message: 'PDF missing' } });
+  await expect(chrome.mimeHandler.getStreamInfo()).rejects.toThrow('PDF missing');
 });

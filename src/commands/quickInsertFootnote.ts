@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { footnoteContentRegex, footnoteRefRegex, matchAll } from '../utils';
+import { getDefinitionMarkers, getReferenceMarkers } from '../utils/footnoteMarkers';
 import { resolveFootnoteDocument } from '../utils/footnoteStorage';
 
 export const QUICK_INSERT_FOOTNOTE_COMMAND = 'vscode-markdown-footnote.quickInsertFootnote';
@@ -8,12 +8,9 @@ export function nextFootnoteName(...texts: string[]): string {
   const used = new Set<number>();
 
   for (const text of texts) {
-    for (const pattern of [footnoteRefRegex, footnoteContentRegex]) {
-      for (const match of matchAll(pattern, text)) {
-        const key = match.groups?.key;
-        if (key && /^\d+$/.test(key)) {
-          used.add(Number(key));
-        }
+    for (const { name } of [...getReferenceMarkers(text), ...getDefinitionMarkers(text)]) {
+      if (/^\d+$/.test(name)) {
+        used.add(Number(name));
       }
     }
   }

@@ -1,8 +1,12 @@
+import { maskMarkdownLiterals } from './markdownLiterals';
+
 export type FootnoteDefinition = {
   name: string;
   content: string;
   startOffset: number;
   endOffset: number;
+  markerStartOffset: number;
+  continuationIndent: number;
   contentStartOffset: number;
   contentEndOffset: number;
 };
@@ -46,48 +50,74 @@ function splitLines(text: string): TextLine[] {
   return lines;
 }
 
-function getContinuationContent(line: string): string | undefined {
-  const indent = /^(?: {0,3}\t| {1,4})/.exec(line);
-  return indent ? line.slice(indent[0].length) : undefined;
+export function indentationColumns(line: string): number {
+  let columns = 0;
+  for (const character of line) {
+    if (character === ' ') {
+      columns += 1;
+    } else if (character === '\t') {
+      columns += 4 - columns % 4;
+    } else {
+      break;
+    }
+  }
+  return columns;
+}
+
+function removeContinuationIndent(line: string, base: number): string {
+  if (!line.trim()) {
+    return '';
+  }
+  let offset = 0;
+  let columns = 0;
+  while (columns < base) {
+    columns += line[offset] === '\t' ? 4 - columns % 4 : 1;
+    offset += 1;
+  }
+  return ' '.repeat(columns - base) + line.slice(offset);
 }
 
 export function parseFootnoteDefinitions(text: string): FootnoteDefinition[] {
   const lines = splitLines(text);
   const definitions: FootnoteDefinition[] = [];
-  let fence: string | undefined;
+  const proseLines = splitLines(maskMarkdownLiterals(text));
+  const marker = /^( {0,3})\[\^([^\]\[\s]+)\]:(?:[ \t]?)/;
+  const definitionMatch = (index: number) => {
+    const match = marker.exec(lines[index].text);
+    if (!match) {
+      return null;
+    }
+    const markerEnd = match[1].length + match[2].length + 4;
+    return lines[index].text.slice(0, markerEnd) === proseLines[index].text.slice(0, markerEnd)
+      ? match
+      : null;
+  };
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    const fenceMatch = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line.text);
-    if (fence) {
-      if (fenceMatch && fenceMatch[1][0] === fence[0] &&
-          fenceMatch[1].length >= fence.length && !fenceMatch[2].trim()) {
-        fence = undefined;
-      }
-      continue;
-    }
-    if (fenceMatch && (fenceMatch[1][0] !== '\x60' || !fenceMatch[2].includes('\x60'))) {
-      fence = fenceMatch[1];
-      continue;
-    }
-    const match = /^\[\^([^\]\s]+)\]:(?:[ \t]?)(.*)$/.exec(line.text);
+    const match = definitionMatch(lineIndex);
     if (!match) {
       continue;
     }
 
-    const name = match[1];
-    const firstLineContent = match[2];
-    const contentStartInLine = line.text.length - firstLineContent.length;
-    const contentLines = [firstLineContent];
+    const name = match[2];
+    const contentStartInLine = match[0].length;
+    const firstLineContent = line.text.slice(contentStartInLine);
+    const continuationLines: string[] = [];
+    let continuationIndent = 4;
     let contentEndOffset = line.endOffset;
     let definitionEndOffset = line.endOffset;
     let nextLineIndex = lineIndex + 1;
 
     while (nextLineIndex < lines.length) {
       const nextLine = lines[nextLineIndex];
-      const continuationContent = getContinuationContent(nextLine.text);
-      if (continuationContent !== undefined) {
-        contentLines.push(continuationContent);
+      if (definitionMatch(nextLineIndex)) {
+        break;
+      }
+      const indent = indentationColumns(nextLine.text);
+      if (indent > 0 && nextLine.text.trim()) {
+        continuationLines.push(nextLine.text);
+        continuationIndent = Math.min(continuationIndent, indent);
         contentEndOffset = nextLine.endOffset;
         definitionEndOffset = nextLine.endOffset;
         nextLineIndex += 1;
@@ -100,8 +130,9 @@ export function parseFootnoteDefinitions(text: string): FootnoteDefinition[] {
           followingIndex += 1;
         }
         if (followingIndex < lines.length &&
-            getContinuationContent(lines[followingIndex].text) !== undefined) {
-          contentLines.push('');
+            !definitionMatch(followingIndex) &&
+            indentationColumns(lines[followingIndex].text) > 0) {
+          continuationLines.push('');
           definitionEndOffset = nextLine.endOffset;
           nextLineIndex += 1;
           continue;
@@ -113,8 +144,11 @@ export function parseFootnoteDefinitions(text: string): FootnoteDefinition[] {
 
     definitions.push({
       name,
-      content: contentLines.join('\n'),
+      content: [firstLineContent, ...continuationLines.map((line) =>
+        removeContinuationIndent(line, continuationIndent))].join('\n'),
+      continuationIndent,
       startOffset: line.startOffset,
+      markerStartOffset: line.startOffset + match[1].length,
       endOffset: definitionEndOffset,
       contentStartOffset: line.startOffset + contentStartInLine,
       contentEndOffset,

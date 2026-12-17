@@ -2,6 +2,9 @@ import * as vscode from 'vscode';
 import insertFootnote from '../insertFootnote';
 
 jest.mock('vscode');
+jest.mock('../../utils/footnoteStorage', () => ({
+  resolveFootnoteDocument: async (document: unknown) => document,
+}));
 
 describe('insertFootnote', () => {
   it('does not edit the document when the footnote prompt is cancelled', async () => {

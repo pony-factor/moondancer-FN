@@ -32,6 +32,14 @@ describe('local Markdown preview', () => {
     expect(source).toContain('\n  First short line');
   });
 
+  it('keeps nested indentation relative to a short continuation block', () => {
+    const md = extendFootnotePreview(require('markdown-it')());
+    const source = 'Text[^note].\n\n  [^note]: Intro\n\n  A paragraph.\n\n      indented code';
+    const html = md.render(source);
+    expect(html).toContain('<pre><code>indented code');
+    expect(normalizeFootnotePreviewSource(source)).toContain('\n        indented code');
+  });
+
   it('leaves code fences and unrelated indentation untouched', () => {
     const source = '~~~markdown\n[^fake]:\n  Example\n~~~\n\n  Outside';
     expect(normalizeFootnotePreviewSource(source)).toBe(source);

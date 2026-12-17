@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { footnoteRefRegex, matchAll } from '../utils';
+import { getDefinitionMarkers } from '../utils/footnoteMarkers';
+import { nextFootnoteName } from './quickInsertFootnote';
 import { resolveFootnoteDocument } from '../utils/footnoteStorage';
 
 type InsertFootnoteArgs = { footnoteName?: string };
@@ -24,11 +25,11 @@ export default async function insertFootnote(
   const shouldInsertFootnoteRef = !footnoteName;
 
   if (shouldInsertFootnoteRef) {
-    const refMatches = matchAll(footnoteRefRegex, sourceDocument.getText());
+    const existing = await resolveFootnoteDocument(sourceDocument);
     const input = await vscode.window.showInputBox({
       prompt: 'Footnote name (no space or tab)',
       placeHolder: 'Footnote name',
-      value: '' + (refMatches.length + 1),
+      value: nextFootnoteName(sourceDocument.getText(), existing?.getText() || ''),
     });
     if (input === undefined) {
       return;
@@ -37,7 +38,7 @@ export default async function insertFootnote(
   }
 
   footnoteName = (footnoteName || '').replace(/\s/g, '');
-  if (!footnoteName) {
+  if (!footnoteName || /[\[\]]/.test(footnoteName)) {
     return;
   }
 
@@ -60,6 +61,13 @@ export default async function insertFootnote(
   }
 
   const text = definitionDocument.getText();
+  if (getDefinitionMarkers(text).some(({ name }) => name === footnoteName)) {
+    if (shouldInsertFootnoteRef) {
+      editor.selection = new vscode.Selection(referenceCursor, referenceCursor);
+    }
+    await openFootnoteEditor?.(sourceDocument, footnoteName);
+    return;
+  }
   const eol = definitionDocument.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
   const preferredPosition = getDefinitionInsertionPosition?.(
     sourceDocument,

@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { buildPeekCommandUri } from '../commands/peek';
-import { footnoteRefRegex, footnoteContentRegex, parseFootnoteDefinitions } from '../utils';
+import { parseFootnoteDefinitions } from '../utils';
+import { markerAt, getDefinitionMarkers, getReferenceMarkers } from '../utils/footnoteMarkers';
+import { markerRange } from '../utils/footnoteDocumentMarkers';
 import { resolveFootnoteDocument } from '../utils/footnoteStorage';
 
 // Provide hover tips:
@@ -25,13 +27,12 @@ export default class FootnoteHoverProvider implements vscode.HoverProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ) {
-    const range = document.getWordRangeAtPosition(position, footnoteRefRegex);
-    if (!range) {
+    const marker = markerAt(getReferenceMarkers(document.getText()), document.offsetAt(position));
+    if (!marker) {
       return null;
     }
-
-    const footnoteRefText = document.getText(range);
-    const footnoteName = footnoteRefText.slice(2, footnoteRefText.length - 1);
+    const range = markerRange(document, marker);
+    const footnoteName = marker.name;
     const definitionDocument = await resolveFootnoteDocument(document);
     if (!definitionDocument) {
       return null;
@@ -46,19 +47,19 @@ export default class FootnoteHoverProvider implements vscode.HoverProvider {
 
     const peekUri = buildPeekCommandUri(range.start, 'definition');
     const peekAlt = 'Open a peek editor for quick viewing and editing';
-    const content = `${definition.content}\n\n[Peek](${peekUri} "${peekAlt}")`;
-
-    return new vscode.Hover(wrapMarkdownString(content), range);
+    const body = new vscode.MarkdownString(definition.content);
+    return new vscode.Hover([body, wrapMarkdownString(`[Peek](${peekUri} "${peekAlt}")`)], range);
   }
 
   private footnoteContentHoverProvider(
     document: vscode.TextDocument,
     position: vscode.Position,
   ) {
-    const range = document.getWordRangeAtPosition(position, footnoteContentRegex);
-    if (!range) {
+    const marker = markerAt(getDefinitionMarkers(document.getText()), document.offsetAt(position));
+    if (!marker) {
       return null;
     }
+    const range = markerRange(document, marker);
 
     const peekUri = buildPeekCommandUri(range.start, 'references');
     const peekAlt = 'Open a peek editor for quick viewing and editing';

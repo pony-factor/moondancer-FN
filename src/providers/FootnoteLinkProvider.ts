@@ -1,12 +1,7 @@
 import * as vscode from 'vscode';
-import createRangeFromFootnoteMatch from '../utils/createRangeFromFootnoteMatch';
+import { markerRange } from '../utils/footnoteDocumentMarkers';
+import { FootnoteMarker, getDefinitionMarkers, getReferenceMarkers } from '../utils/footnoteMarkers';
 import createUriForRange from '../utils/createUriForRange';
-import {
-  buildFootnoteRefRegex,
-  footnoteContentRegex,
-  footnoteRefRegex,
-  matchAll,
-} from '../utils';
 import {
   findSourceDocumentsForFootnoteFile,
   isFootnoteFile,
@@ -34,27 +29,27 @@ export default class FootnoteLinkProvider implements vscode.DocumentLinkProvider
     }
 
     const results: vscode.DocumentLink[] = [];
-    const refMatches = matchAll(footnoteRefRegex, document.getText());
+    const refMatches = getReferenceMarkers(document.getText());
     const definitionDocument = await resolveFootnoteDocument(document);
     const contentMatches = definitionDocument
-      ? matchAll(footnoteContentRegex, definitionDocument.getText())
+      ? getDefinitionMarkers(definitionDocument.getText())
       : [];
-    const contentMatchesMap = new Map<string, RegExpMatchArray>();
+    const contentMatchesMap = new Map<string, FootnoteMarker>();
 
     for (const contentMatch of contentMatches) {
-      const key = contentMatch.groups!.key;
+      const key = contentMatch.name;
       if (!contentMatchesMap.has(key)) {
         contentMatchesMap.set(key, contentMatch);
       }
     }
 
     for (const refMatch of refMatches) {
-      const refRange = createRangeFromFootnoteMatch(document, refMatch);
-      const footnoteName = refMatch.groups!.key;
+      const refRange = markerRange(document, refMatch);
+      const footnoteName = refMatch.name;
       const contentMatch = contentMatchesMap.get(footnoteName);
 
       if (contentMatch && definitionDocument) {
-        const contentRange = createRangeFromFootnoteMatch(definitionDocument, contentMatch);
+        const contentRange = markerRange(definitionDocument, contentMatch);
         const refLink = new vscode.DocumentLink(
           refRange,
           createUriForRange(definitionDocument, contentRange),
@@ -82,17 +77,17 @@ export default class FootnoteLinkProvider implements vscode.DocumentLinkProvider
     document: vscode.TextDocument,
   ): Promise<vscode.DocumentLink[]> {
     const results: vscode.DocumentLink[] = [];
-    const contentMatches = matchAll(footnoteContentRegex, document.getText());
+    const contentMatches = getDefinitionMarkers(document.getText());
     const sourceDocuments = await findSourceDocumentsForFootnoteFile(document);
 
     for (const contentMatch of contentMatches) {
-      const contentRange = createRangeFromFootnoteMatch(document, contentMatch);
-      const footnoteName = contentMatch.groups!.key;
+      const contentRange = markerRange(document, contentMatch);
+      const footnoteName = contentMatch.name;
 
       for (const sourceDocument of sourceDocuments) {
-        const refMatches = matchAll(buildFootnoteRefRegex(footnoteName), sourceDocument.getText());
+        const refMatches = getReferenceMarkers(sourceDocument.getText()).filter(({ name }) => name === footnoteName);
         for (const refMatch of refMatches) {
-          const refRange = createRangeFromFootnoteMatch(sourceDocument, refMatch);
+          const refRange = markerRange(sourceDocument, refMatch);
           const contentLink = new vscode.DocumentLink(
             contentRange,
             createUriForRange(sourceDocument, refRange),

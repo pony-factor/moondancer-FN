@@ -27,6 +27,7 @@ const Uri = {
   file: (f) => f,
   parse: jest.fn(),
 };
+const Position = jest.fn((line, character) => ({ line, character }));
 const Range = jest.fn();
 const Diagnostic = jest.fn();
 const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 };
@@ -47,6 +48,7 @@ const vscode = {
   workspace,
   OverviewRulerLane,
   Uri,
+  Position,
   Range,
   Diagnostic,
   DiagnosticSeverity,

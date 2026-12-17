@@ -40,9 +40,12 @@ cookies or authentication tokens; protected websites may refuse the request.
 Local and remote PDFs are read-only. Each editor tab has its own viewer state.
 
 The VS Code adapter supplies document bytes and translates existing reader
-asset URLs; Chrome-only MIME interception and native-messaging enhancement
-aren't available in the VS Code webview. Browser use is unaffected, and
-PDF-magic remains the single source of viewer code.
+asset URLs; Browser background messaging, Chrome-only MIME interception, native-messaging enhancement,
+and ChatGPT uploads aren't available in the VS Code webview. Browser use is unaffected, and
+PDF-magic remains the single source of viewer code. The adapter keeps session
+settings per PDF tab and doesn't call the browser's background service.
+For PDF footnote fixes, rebuild the PDF-magic checkout that contains the fix and
+reopen the document; updating Moondancer alone doesn't replace its reader assets.
 
 ## Features
 
@@ -51,7 +54,9 @@ PDF-magic remains the single source of viewer code.
 
   ![Hover preview](assets/hover.png)
 
-- Peek editor for quick editing and preview.
+- Peek editor for quick editing and preview. Hover, navigation, and number allocation
+  ignore escaped, commented, and code-example markers. Reusing a footnote reference
+  doesn't create a duplicate definition.
 
   ![Peek footnote content](assets/peek-content.png)
 

@@ -2,24 +2,23 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { PDF_VIEW_TYPE, registerPdfOpenCommands } from './PdfOpenCommands';
 import { createPdfViewerBootstrap } from './PdfViewerBootstrap';
 
 function viewerCheckout(): string | undefined {
-  const configured = vscode.workspace.getConfiguration('moondancer').get<string>('pdfViewerCheckout', '').trim();
-  const folders = vscode.workspace.workspaceFolders?.map(folder => folder.uri.fsPath) || [];
+  const configured = vscode.workspace.getConfiguration('moondancer')
+    .inspect<string>('pdfViewerCheckout')?.globalValue?.trim();
   const candidates = configured ? [configured] : [
-    ...folders.flatMap(folder => [
-      path.join(folder, 'viewer'),
-      path.join(folder, 'PDF-magic', 'viewer'),
-      path.join(path.dirname(folder), 'viewer'),
-    ]),
     path.join(os.homedir(), 'PDF-magic', 'viewer'),
     path.join(os.homedir(), 'Developer', 'PDF-magic', 'viewer'),
   ];
-  return candidates.map(candidate => path.resolve(candidate.replace(/^~(?=\/|$)/, os.homedir())))
+  return candidates.map(candidate => candidate.replace(/^~(?=\/|$)/, os.homedir()))
+    .filter(candidate => path.isAbsolute(candidate))
     .find(candidate => fs.existsSync(path.join(candidate, 'dist', 'viewer.html'))
       && fs.existsSync(path.join(candidate, 'dist', 'pdf.worker.min.mjs')));
 }
+
+const MAX_PDF_BYTES = 150 * 1024 * 1024;
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, character => ({
@@ -27,9 +26,19 @@ function escapeHtml(value: string): string {
   }[character] || character));
 }
 
-async function readRemotePdf(uri: vscode.Uri): Promise<Uint8Array> {
+async function readPdf(uri: vscode.Uri): Promise<Uint8Array> {
   if (uri.scheme !== 'http' && uri.scheme !== 'https') {
-    return vscode.workspace.fs.readFile(uri);
+    if (uri.scheme !== 'file') {
+      throw new Error('Only local files and explicit web PDF URLs are supported.');
+    }
+    if ((await vscode.workspace.fs.stat(uri)).size > MAX_PDF_BYTES) {
+      throw new Error('PDF exceeds the 150 MiB webview transfer limit.');
+    }
+    const data = await vscode.workspace.fs.readFile(uri);
+    if (data.byteLength > MAX_PDF_BYTES) {
+      throw new Error('PDF exceeds the 150 MiB webview transfer limit.');
+    }
+    return data;
   }
   // Web PDFs are requested by the extension host, avoiding webview CORS limitations.
   // Do not silently forward browser cookies or VS Code authentication tokens.
@@ -45,7 +54,7 @@ async function readRemotePdf(uri: vscode.Uri): Promise<Uint8Array> {
       let size = 0;
       response.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > 150 * 1024 * 1024) {
+        if (size > MAX_PDF_BYTES) {
           request.destroy(new Error('PDF exceeds the 150 MiB webview transfer limit.'));
           return;
         }
@@ -98,7 +107,7 @@ export function registerPdfViewer(context: vscode.ExtensionContext): void {
         if (event?.type !== 'ready' || started) return;
         started = true;
         try {
-          const data = await readRemotePdf(document.uri);
+          const data = await readPdf(document.uri);
           if (!disposed) {
             await panel.webview.postMessage({
               type: 'moondancer-pdf-bytes',
@@ -114,10 +123,11 @@ export function registerPdfViewer(context: vscode.ExtensionContext): void {
       });
     },
   };
-  context.subscriptions.push(vscode.window.registerCustomEditorProvider('moondancer.pdfViewer', provider, {
+  context.subscriptions.push(vscode.window.registerCustomEditorProvider(PDF_VIEW_TYPE, provider, {
     webviewOptions: { retainContextWhenHidden: true },
     supportsMultipleEditorsPerDocument: true,
   }));
+  registerPdfOpenCommands(context);
   context.subscriptions.push(vscode.commands.registerCommand('moondancer.openWebPdf', async () => {
     const url = await vscode.window.showInputBox({
       title: 'Open PDF-magic viewer',
@@ -126,7 +136,6 @@ export function registerPdfViewer(context: vscode.ExtensionContext): void {
     });
     if (!url) return;
     const uri = vscode.Uri.parse(url);
-    // Use a unique untitled editor tab for remote PDFs, preserving a distinct source URI.
-    await vscode.commands.executeCommand('vscode.openWith', uri, 'moondancer.pdfViewer');
+    await vscode.commands.executeCommand('vscode.openWith', uri, PDF_VIEW_TYPE);
   }));
 }

@@ -7,7 +7,7 @@
   "engines": {
     "vscode": "^1.57.0"
   },
-  "author": "Mai Hou <houkanshan@gmail.com>",
+  "author": "John Wooten",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",

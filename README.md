@@ -10,7 +10,7 @@
 The extension icon and README emblem use Moon Dancer's purple-crescent-and-three-pink-stars cutie mark. The editable vector artwork is in [`assets/moondancer-cutie-mark.svg`](./assets/moondancer-cutie-mark.svg).
 
 
-> This repository is a maintained fork of [houkanshan/vscode-markdown-footnote](https://github.com/houkanshan/vscode-markdown-footnote) by Mai Hou. The upstream work was distributed under the MIT License; its original copyright and permission notice are retained in [`LICENSE-base`](./LICENSE-base). This fork and its modifications are distributed under the GNU Affero General Public License version 3 or, at your option, any later version; see [`LICENSE`](./LICENSE).
+> Moondancer FN is independently maintained by John Wooten under Pony Factor. It builds on [VSCode Markdown Footnote](https://github.com/houkanshan/vscode-markdown-footnote) by Mai Hou. The original MIT copyright and permission notice are retained in [`LICENSE-base`](./LICENSE-base). Moondancer FN is distributed under the GNU Affero General Public License version 3 or, at your option, any later version; see [`LICENSE`](./LICENSE).
 
 ## PDF-magic in independent VS Code tabs
 

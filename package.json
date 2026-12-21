@@ -31,6 +31,8 @@
   ],
   "activationEvents": [
     "onLanguage:markdown",
+    "onLanguage:mdx",
+    "onView:moondancer.outline",
     "onCommand:vscode-markdown-footnote.openFootnoteEditor",
     "onCommand:vscode-markdown-footnote.spellcheckSelection",
     "onCommand:vscode-markdown-footnote.quickInsertFootnote",
@@ -170,6 +172,15 @@
           "when": "false"
         }
       ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "moondancer.outline",
+          "name": "Outline (Moondancer)",
+          "visibility": "visible"
+        }
+      ]
     }
   },
   "lint-staged": {
@@ -192,6 +203,7 @@
     "@commitlint/config-conventional": "^12.1.4",
     "@types/glob": "^7.1.3",
     "@types/jest": "^26.0.23",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^15.12.4",
     "@types/vscode": "^1.57.0",
     "@typescript-eslint/eslint-plugin": "^4.28.0",
@@ -209,6 +221,7 @@
     "vscode-test": "^1.5.2"
   },
   "dependencies": {
+    "markdown-it": "^14.3.4",
     "markdown-it-footnote": "^3.0.3"
   },
   "homepage": "https://github.com/pony-factor/moondancer-FN#readme",

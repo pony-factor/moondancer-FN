@@ -12,6 +12,12 @@ The extension icon and README emblem use Moon Dancer's purple-crescent-and-three
 
 > This repository is a maintained fork of [houkanshan/vscode-markdown-footnote](https://github.com/houkanshan/vscode-markdown-footnote) by Mai Hou. The upstream work was distributed under the MIT License; its original copyright and permission notice are retained in [`LICENSE-base`](./LICENSE-base). This fork and its modifications are distributed under the GNU Affero General Public License version 3 or, at your option, any later version; see [`LICENSE`](./LICENSE).
 
+## Outline sidebar
+
+Open **Outline (Moondancer)** in Explorer to navigate headings in the active Markdown or MDX editor. Expand or collapse sections with the native tree controls, and select a heading to jump to it. The marker follows the current section as you move the cursor, and the heading tree updates as you edit, even before saving.
+
+With VS Code's Git extension enabled, the sidebar header shows the current branch. Section expansion is remembered separately for each worktree, branch, and file during the window session. The Outline does not switch branches or save files.
+
 ## PDF-magic in independent VS Code tabs
 
 Moondancer can display local `.pdf` documents through the **existing local checkout**
